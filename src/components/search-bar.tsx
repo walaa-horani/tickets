@@ -27,7 +27,7 @@ export function SearchBar() {
         type="search"
         defaultValue={query}
         onChange={(event) => search(event.target.value)}
-        placeholder="Search events"
+        placeholder="Search by title or category"
         aria-label="Search events"
         autoComplete="off"
         maxLength={100}

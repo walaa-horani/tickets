@@ -39,19 +39,19 @@ async function seed() {
     tenantId,
     `harbour-hall-${tenantId.slice(-6)}`,
   ]);
-  const events: [title: string, days: number, status: string, types: [name: string, price: number, capacity: number][]][] = [
-    ["Night Market Orchestra", 12, "PUBLISHED", [["Standing", 3200, 400], ["Balcony", 5400, 80]]],
-    ["Letters to the Sea: a reading", 19, "PUBLISHED", [["General admission", 1200, 60]]],
-    ["Harbour Jazz Weekend", 33, "PUBLISHED", [["Day pass", 4500, 250], ["Weekend pass", 7900, 120]]],
-    ["Late Film Club", 41, "PUBLISHED", [["General admission", 900, 2]]],
-    ["Spring Ceramics Fair", 75, "DRAFT", [["Entry", 600, 500]]],
+  const events: [title: string, category: string, days: number, status: string, types: [name: string, price: number, capacity: number][]][] = [
+    ["Night Market Orchestra", "Concert", 12, "PUBLISHED", [["Standing", 3200, 400], ["Balcony", 5400, 80]]],
+    ["Letters to the Sea: a reading", "Literature", 19, "PUBLISHED", [["General admission", 1200, 60]]],
+    ["Harbour Jazz Weekend", "Festival", 33, "PUBLISHED", [["Day pass", 4500, 250], ["Weekend pass", 7900, 120]]],
+    ["Late Film Club", "Film", 41, "PUBLISHED", [["General admission", 900, 2]]],
+    ["Spring Ceramics Fair", "Fair", 75, "DRAFT", [["Entry", 600, 500]]],
   ];
-  for (const [title, days, status, types] of events) {
+  for (const [title, category, days, status, types] of events) {
     const event = await db.query<{ id: string }>(
-      `insert into events (tenant_id, title, status, starts_at, ends_at)
-       values ($1, $2, $3, date_trunc('day', now()) + make_interval(days => $4, hours => 19), date_trunc('day', now()) + make_interval(days => $4, hours => 22))
+      `insert into events (tenant_id, title, category, status, starts_at, ends_at)
+       values ($1, $2, $3, $4, date_trunc('day', now()) + make_interval(days => $5, hours => 19), date_trunc('day', now()) + make_interval(days => $5, hours => 22))
        returning id`,
-      [tenantId, title, status, days],
+      [tenantId, title, category, status, days],
     );
     for (const [name, price, capacity] of types) {
       await db.query(

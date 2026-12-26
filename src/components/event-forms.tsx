@@ -8,6 +8,7 @@ import { useFormAction } from "./use-form-action";
 interface EventValues {
   id: string;
   title: string;
+  category: string;
   status: string;
   startsAt: string;
   endsAt: string;
@@ -56,6 +57,14 @@ function EventFields({ state, event }: { state: FormState; event?: EventValues }
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Input label="Title" name="title" state={state} defaultValue={event?.title} className="sm:col-span-2" />
+      <Input
+        label="Category"
+        name="category"
+        placeholder="Concert"
+        state={state}
+        defaultValue={event?.category}
+        className="sm:col-span-2"
+      />
       <Input label="Starts (UTC)" name="startsAt" type="datetime-local" state={state} defaultValue={event?.startsAt} />
       <Input label="Ends (UTC)" name="endsAt" type="datetime-local" state={state} defaultValue={event?.endsAt} />
       <Labelled label="Status">
