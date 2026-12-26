@@ -5,3 +5,5 @@ coverage/
 .env.*
 !.env.example
 .neon
+next-env.d.ts
+*.tsbuildinfo
