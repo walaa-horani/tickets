@@ -1,0 +1,50 @@
+import "server-only";
+import { and, asc, eq } from "drizzle-orm";
+import { withTenant } from "@/db";
+import { events, orderItems, orders, tickets } from "@/db/schema";
+
+/** One order with its items and issued tickets, or undefined. */
+export async function getOrder(tenantId: string, orderId: string) {
+  return withTenant(tenantId, async (tx) => {
+    const [order] = await tx
+      .select({
+        id: orders.id,
+        status: orders.status,
+        failureReason: orders.failureReason,
+        totalMinor: orders.totalMinor,
+        currency: orders.currency,
+        correlationId: orders.correlationId,
+        expiresAt: orders.expiresAt,
+      })
+      .from(orders)
+      .where(and(eq(orders.tenantId, tenantId), eq(orders.id, orderId)));
+    if (!order) return undefined;
+
+    const rows = await tx
+      .select({
+        itemId: orderItems.id,
+        eventTitle: orderItems.eventTitle,
+        ticketTypeName: orderItems.ticketTypeName,
+        quantity: orderItems.quantity,
+        startsAt: events.startsAt,
+        ticketId: tickets.id,
+        unitIndex: tickets.unitIndex,
+        ticketStatus: tickets.status,
+      })
+      .from(orderItems)
+      .innerJoin(events, and(eq(events.tenantId, orderItems.tenantId), eq(events.id, orderItems.eventId)))
+      .leftJoin(tickets, and(eq(tickets.tenantId, orderItems.tenantId), eq(tickets.orderItemId, orderItems.id)))
+      .where(and(eq(orderItems.tenantId, tenantId), eq(orderItems.orderId, orderId)))
+      .orderBy(asc(orderItems.id), asc(tickets.unitIndex));
+
+    const items = [...new Map(rows.map((row) => [row.itemId, row])).values()].map(
+      ({ itemId, eventTitle, ticketTypeName, quantity, startsAt }) => ({ itemId, eventTitle, ticketTypeName, quantity, startsAt }),
+    );
+    const issued = rows.flatMap((row) =>
+      row.ticketId && row.unitIndex && row.ticketStatus
+        ? [{ ...row, ticketId: row.ticketId, unitIndex: row.unitIndex, ticketStatus: row.ticketStatus }]
+        : [],
+    );
+    return { ...order, items, tickets: issued };
+  });
+}
