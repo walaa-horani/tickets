@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LogoutButton } from "@/components/logout-button";
 import { SiteHeader } from "@/components/site-header";
 import { requireOrganizer } from "@/server/tenant";
 
@@ -10,9 +11,12 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <SiteHeader href="/dashboard" tenant={requireOrganizer}>
-        <Link href="/" className="shrink-0 font-semibold underline underline-offset-4">
-          Booking page
-        </Link>
+        <div className="flex shrink-0 items-center gap-5">
+          <Link href="/" className="font-semibold underline underline-offset-4">
+            Booking page
+          </Link>
+          <LogoutButton />
+        </div>
       </SiteHeader>
       <main className="mx-auto max-w-6xl px-5 py-10">{children}</main>
     </>
