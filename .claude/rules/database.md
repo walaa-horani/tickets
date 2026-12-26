@@ -10,7 +10,7 @@ paths:
 - Unique constraints and composite indexes include `tenant_id`, in the order queries filter.
 - Seats: a partial unique index on active order items (`released_at IS NULL`) prevents selling the same `(tenant_id, event_id, seat_id)` twice and lets a released seat be sold again.
 - General admission: triggers maintain `ticket_types.reserved`; `CHECK (reserved <= capacity)` prevents overselling. Never write `reserved` from app code.
-- Reach tenant data only through `withTenant` in `src/db`. It must connect as `app_user`: Neon's default role bypasses RLS.
+- The app must connect as a role that cannot bypass RLS. Neon's default role bypasses it.
 - New tenant table: composite PK and FKs with `tenant_id`, `tenantIsolation()`, then `FORCE ROW LEVEL SECURITY` and grants in a custom migration.
 - `ORDER BY x DESC` needs an index declared `.desc().nullsFirst()`; Drizzle defaults to `NULLS LAST`.
 - Use a suitable isolation level or row locks for concurrent writes to money and inventory.
