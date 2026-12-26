@@ -17,10 +17,10 @@ There are **no automated tests**, by decision: testing will be manual once the U
 
 Checked once by hand on a throwaway PostgreSQL 18 server: typecheck, lint, no schema drift, migrations on an empty database, tenant isolation on all tables, 8 buyers racing for 1 seat, 15 buyers for 5 places, and the order and ticket rules above.
 
-## Before using it on Neon
-1. **The Neon `main` branch may still hold the previous schema** (applied 2026-12-26). These migrations would collide with it. Clearing it is destructive: get approval first.
-2. Run `pnpm db:migrate` with `DATABASE_MIGRATION_URL` set to the direct (non-pooled) URL of the owner role.
-3. Run `ALTER ROLE app_user LOGIN PASSWORD '...'`, then put the pooled `app_user` URL in `DATABASE_URL`. Never use the owner role at runtime.
+## Neon
+- Project `tickets` (PostgreSQL 18, us-east-2), database `tickets`. All 3 migrations were applied on 2026-12-26. The tables are empty. The earlier project with the old schema was deleted.
+- `DATABASE_URL`: pooled, logs in as `app_user`. `DATABASE_MIGRATION_URL`: direct, logs in as the owner `tickets_owner`. Never use the owner at runtime.
+- Both are in the local `.env`, which Git ignores. Run later migrations with `pnpm db:migrate`.
 
 ## Decisions
 - One user row per tenant. The same email in two tenants is two users.
@@ -35,4 +35,4 @@ Checked once by hand on a throwaway PostgreSQL 18 server: typecheck, lint, no sc
 - Payments, refunds, check-ins, QR data, CI and automated tests.
 
 ## Next step
-Choose what to do with the old schema on Neon, then migrate and build Checkout on `withTenant`.
+Build the UI, then Checkout on `withTenant`.
