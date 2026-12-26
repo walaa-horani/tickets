@@ -5,7 +5,7 @@ Branch `feature/auth`: login and logout with email and password.
 ## Done
 - `/login`, and a "Log out" button on the dashboard.
 - `/dashboard` and its actions need a signed-in OWNER, ADMIN or STAFF. SCANNER and CUSTOMER can log in, but `/login` tells them they cannot open the dashboard.
-- Tables `user_passwords` and `sessions` (migrations `0003_auth`, `0004_auth_guards`), both with forced row level security. Applied to Neon on 2026-12-26.
+- Tables `user_passwords` and `sessions` (migrations `0005_auth`, `0006_auth_guards`), both with forced row level security. Applied to Neon on 2026-12-26.
 - `pnpm demo:seed` also creates one user per role and prints their shared password.
 - Neon holds demo data: tenant "Harbour Hall", 5 events, 5 users (`owner@`, `admin@`, `staff@`, `scanner@`, `customer@example.com`). Their password is not stored in the repo.
 
@@ -18,6 +18,7 @@ Branch `feature/auth`: login and logout with email and password.
 
 ## Decisions
 - No auth library. Better Auth requires an email to be unique across all tenants, and here the same email can belong to two tenants.
+- The auth migrations were renumbered from 0003 and 0004 after `feature/redis-search` merged first. They keep their original, earlier timestamps in `drizzle/meta/_journal.json`, because Neon had already run them. Do not change those timestamps. A database that ran only `0000` to `0004` skips them: recreate it.
 - `/login` finds the tenant like the public pages do: `storefrontTenantId`, which reads `DEV_TENANT_ID` and throws in production.
 
 ## Checked

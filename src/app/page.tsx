@@ -31,21 +31,22 @@ async function Results({ searchParams }: { searchParams: SearchParams }) {
   const ids = await searchEventIds(tenantId, query);
   const [catalog, placesLeft] = await Promise.all([getCatalog(tenantId, ids), getPlacesLeft(tenantId, ids)]);
 
-  if (catalog.events.length === 0) {
+  if (catalog.length === 0) {
     return (
       <p className="mt-10 text-lg text-muted">
         {query ? `No events match “${query}”. Try a shorter word.` : "No events on sale right now. Check back soon."}
       </p>
     );
   }
+  const oldest = new Date(Math.min(...catalog.map((event) => event.cachedAt.getTime())));
   return (
     <>
       <ul className="mt-10 grid gap-5 lg:grid-cols-2">
-        {catalog.events.map((event) => (
+        {catalog.map((event) => (
           <EventCard key={event.id} event={event} placesLeft={placesLeft} />
         ))}
       </ul>
-      <p className="mt-6 text-sm text-muted tabular-nums">Prices as of {formatClock(catalog.cachedAt)}</p>
+      <p className="mt-6 text-sm text-muted tabular-nums">Prices as of {formatClock(oldest)}</p>
     </>
   );
 }
@@ -63,7 +64,9 @@ function EventCard({ event, placesLeft }: { event: CatalogEvent; placesLeft: Map
       <div className="tear flex min-w-0 flex-1 flex-col gap-6 p-5 sm:p-6">
         <div>
           <h2 className="text-xl font-bold break-words sm:text-2xl">{event.title}</h2>
-          <p className="mt-1 text-muted">{when}</p>
+          <p className="mt-1 text-muted">
+            {event.category}, {when}
+          </p>
         </div>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
           <p className="text-lg font-semibold tabular-nums">

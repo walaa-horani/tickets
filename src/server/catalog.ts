@@ -1,21 +1,27 @@
 import "server-only";
-import { and, asc, eq, gt, ilike, inArray, sql } from "drizzle-orm";
-import { cacheLife, cacheTag } from "next/cache";
+import { and, asc, eq, gt, ilike, inArray, or, sql } from "drizzle-orm";
 import { withTenant } from "@/db";
 import { events, ticketTypes } from "@/db/schema";
+import { getCachedEvents, logFailure, type CatalogEvent } from "@/server/redis/event-cache";
+import { querySearchIndex, searchTerms } from "@/server/redis/event-search";
+
+export type { CatalogEvent };
 
 const PAGE_SIZE = 24;
 
-/** Expired by every action that changes an event or its prices. */
-export const eventTag = (tenantId: string, eventId: string) => `catalog:t:${tenantId}:event:${eventId}`;
-
 /**
- * Finds upcoming published events, soonest first. Returns IDs only.
- *
- * This is the seam for Upstash Redis Search: replace the body with a query through the tenant-scoped
- * search wrapper and keep the signature. Prices and stock never come from the index.
+ * Finds upcoming published events. Returns IDs only: prices and stock never come from the index.
+ * A query goes to Redis Search, best match first. Without one, or if Redis fails, the database
+ * answers, soonest first.
  */
 export async function searchEventIds(tenantId: string, query: string): Promise<string[]> {
+  if (searchTerms(query).length > 0) {
+    try {
+      return await querySearchIndex(tenantId, query, PAGE_SIZE);
+    } catch (error) {
+      logFailure("event search failed, using the database", tenantId, error);
+    }
+  }
   const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
   const rows = await withTenant(tenantId, (tx) =>
     tx
@@ -26,7 +32,7 @@ export async function searchEventIds(tenantId: string, query: string): Promise<s
           eq(events.tenantId, tenantId),
           eq(events.status, "PUBLISHED"),
           gt(events.endsAt, sql`now()`),
-          query ? ilike(events.title, pattern) : undefined,
+          query ? or(ilike(events.title, pattern), ilike(events.category, pattern)) : undefined,
         ),
       )
       .orderBy(asc(events.startsAt), asc(events.id))
@@ -35,45 +41,50 @@ export async function searchEventIds(tenantId: string, query: string): Promise<s
   return rows.map((row) => row.id);
 }
 
-export interface CatalogEvent {
-  id: string;
-  title: string;
-  startsAt: Date;
-  ticketTypes: { id: string; name: string; admission: "SEATED" | "GENERAL"; priceMinor: number; currency: string }[];
+/** Events on sale, in the order of `eventIds`. Cached; checkout reads the price from the database again. */
+export async function getCatalog(tenantId: string, eventIds: string[]): Promise<CatalogEvent[]> {
+  const found = await getCachedEvents(tenantId, eventIds, (missing) => loadEvents(tenantId, missing));
+  // The search index can lag behind, so check again that each event is on sale.
+  const now = new Date();
+  return found.filter((event) => event.status === "PUBLISHED" && event.endsAt > now);
 }
 
-/** Event details and display prices. Cached; checkout reads the price from the database again. */
-export async function getCatalog(tenantId: string, eventIds: string[]) {
-  "use cache";
-  cacheLife("hours");
-  if (eventIds.length === 0) return { cachedAt: new Date(), events: [] };
-  cacheTag(...eventIds.map((id) => eventTag(tenantId, id)));
-
+/** Events with at least one ticket type, from the database. */
+export async function loadEvents(tenantId: string, eventIds: string[]): Promise<CatalogEvent[]> {
+  if (eventIds.length === 0) return [];
+  const cachedAt = new Date();
   const rows = await withTenant(tenantId, (tx) =>
     tx
       .select({
-        eventId: events.id,
-        title: events.title,
-        startsAt: events.startsAt,
-        id: ticketTypes.id,
-        name: ticketTypes.name,
-        admission: ticketTypes.admission,
-        priceMinor: ticketTypes.priceMinor,
-        currency: ticketTypes.currency,
+        event: {
+          id: events.id,
+          title: events.title,
+          category: events.category,
+          status: events.status,
+          startsAt: events.startsAt,
+          endsAt: events.endsAt,
+        },
+        type: {
+          id: ticketTypes.id,
+          name: ticketTypes.name,
+          admission: ticketTypes.admission,
+          priceMinor: ticketTypes.priceMinor,
+          currency: ticketTypes.currency,
+        },
       })
       .from(events)
       .innerJoin(ticketTypes, and(eq(ticketTypes.tenantId, events.tenantId), eq(ticketTypes.eventId, events.id)))
       .where(and(eq(events.tenantId, tenantId), inArray(events.id, eventIds)))
-      .orderBy(asc(events.startsAt), asc(events.id), asc(ticketTypes.priceMinor), asc(ticketTypes.id)),
+      .orderBy(asc(ticketTypes.priceMinor), asc(ticketTypes.id)),
   );
 
   const byId = new Map<string, CatalogEvent>();
-  for (const { eventId, title, startsAt, ...type } of rows) {
-    const event = byId.get(eventId) ?? { id: eventId, title, startsAt, ticketTypes: [] };
-    event.ticketTypes.push(type);
-    byId.set(eventId, event);
+  for (const { event, type } of rows) {
+    const entry = byId.get(event.id) ?? { ...event, ticketTypes: [], cachedAt };
+    entry.ticketTypes.push(type);
+    byId.set(event.id, entry);
   }
-  return { cachedAt: new Date(), events: [...byId.values()] };
+  return [...byId.values()];
 }
 
 /** General admission places left, by ticket type ID. Never cached. */

@@ -42,6 +42,7 @@ export async function getEvent(tenantId: string, eventId: string) {
 const eventColumns = {
   id: events.id,
   title: events.title,
+  category: events.category,
   status: events.status,
   startsAt: events.startsAt,
   endsAt: events.endsAt,

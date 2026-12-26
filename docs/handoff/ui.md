@@ -19,12 +19,11 @@ Branch `feature/ui`, up to date with `main` (schema and CI merged).
 | Part | Replace |
 |---|---|
 | Storefront domains | `storefrontTenantId` in `src/server/tenant.ts`. It reads `DEV_TENANT_ID` and throws in production. |
-| Redis Search | Body of `searchEventIds` in `src/server/catalog.ts`. Returns IDs only. |
 | Stripe | End of `startCheckout` in `src/app/actions/checkout.ts`. |
 | Expiring unpaid orders | Nothing does this yet: a `PENDING` order holds its places for good. |
 
 ## Decisions
-- Catalog prices use the Next.js cache (`use cache`), tagged per tenant and event. A price change commits, then `updateTag` expires the tag. Stock is never cached. If Redis takes over this cache, delete its keys in the same place.
+- Catalog details are cached in Redis, see `redis-search.md`. Stock is never cached.
 - Live updates re-run the page's server queries every 2 to 3 seconds. No extra endpoint.
 - Times are entered and shown in UTC: events have no time zone column.
 - QR token: `v1.<ticketId>.<HMAC-SHA256 of v1:tenantId:ticketId>`, signed with `TICKET_QR_SECRET`. The page derives it, so nothing is stored. The scanner and email must use the same format.

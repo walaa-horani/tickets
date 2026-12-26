@@ -10,6 +10,7 @@ paths:
 ## Keys
 - Build keys only through one helper that requires `tenantId`. No inline key strings.
 - Format: `<domain>:t:<tenantId>:<...>`, e.g. `lock:t:<tenantId>:event:<eventId>:seat:<seatId>`.
+- Exception: cached event details use `tenant:<tenantId>:event:<eventId>`.
 - Temporary keys (locks, limits, cache, idempotency) always have a TTL.
 
 ## Seat locking
@@ -26,7 +27,7 @@ paths:
 - Key on tenant + order item + unit. Redis avoids repeat work; the DB unique constraint guarantees it.
 
 ## Cache
-- On price change: commit to DB, then delete affected keys before responding. TTL is only a backstop.
+- On price change: commit to DB, then invalidate affected keys before responding (`eventChanged`). A short stale marker, not `DEL`, so a slow reader cannot restore the old price. TTL is only a backstop.
 
 ## Redis Search
 - Every indexed document has an exact-match (non-tokenized) `tenantId` field.
