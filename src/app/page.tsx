@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Checkout } from "@/components/checkout";
 import { SearchBar } from "@/components/search-bar";
+import { SearchComparison } from "@/components/search-comparison";
 import { SiteHeader, Skeleton } from "@/components/site-header";
 import { formatClock, formatDay, formatMoney, formatMonth, formatWeekdayTime } from "@/lib/format";
 import { getCatalog, getPlacesLeft, searchEventIds, type CatalogEvent } from "@/server/catalog";
@@ -17,6 +18,11 @@ export default function BookingPage({ searchParams }: PageProps<"/">) {
         <Suspense fallback={<Skeleton className="h-14 w-full" />}>
           <SearchBar />
         </Suspense>
+        {process.env.SEARCH_COMPARISON === "true" && (
+          <Suspense>
+            <Comparison searchParams={searchParams} />
+          </Suspense>
+        )}
         <Suspense fallback={<ResultsSkeleton />}>
           <Results searchParams={searchParams} />
         </Suspense>
@@ -25,9 +31,21 @@ export default function BookingPage({ searchParams }: PageProps<"/">) {
   );
 }
 
+const readQuery = ({ q }: Awaited<SearchParams>) => (typeof q === "string" ? q : "").trim().slice(0, 100);
+
+async function Comparison({ searchParams }: { searchParams: SearchParams }) {
+  const [tenantId, query] = await Promise.all([storefrontTenantId(), searchParams.then(readQuery)]);
+  if (!query) return null;
+  // The key shows the placeholder again for each new search.
+  return (
+    <Suspense key={query} fallback={<Skeleton className="mt-4 h-28" />}>
+      <SearchComparison tenantId={tenantId} query={query} />
+    </Suspense>
+  );
+}
+
 async function Results({ searchParams }: { searchParams: SearchParams }) {
-  const [tenantId, { q }] = await Promise.all([storefrontTenantId(), searchParams]);
-  const query = (typeof q === "string" ? q : "").trim().slice(0, 100);
+  const [tenantId, query] = await Promise.all([storefrontTenantId(), searchParams.then(readQuery)]);
   const ids = await searchEventIds(tenantId, query);
   const [catalog, placesLeft] = await Promise.all([getCatalog(tenantId, ids), getPlacesLeft(tenantId, ids)]);
 

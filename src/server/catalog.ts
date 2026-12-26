@@ -8,7 +8,7 @@ import { querySearchIndex, searchTerms } from "@/server/redis/event-search";
 
 export type { CatalogEvent };
 
-const PAGE_SIZE = 24;
+export const PAGE_SIZE = 24;
 
 /**
  * Finds upcoming published events. Returns IDs only: prices and stock never come from the index.
@@ -23,6 +23,11 @@ export async function searchEventIds(tenantId: string, query: string): Promise<s
       logFailure("event search failed, using the database", tenantId, error);
     }
   }
+  return searchDatabase(tenantId, query);
+}
+
+/** Finds the exact letters anywhere in a title or category. No typo tolerance. */
+export async function searchDatabase(tenantId: string, query: string): Promise<string[]> {
   const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
   const rows = await withTenant(tenantId, (tx) =>
     tx
