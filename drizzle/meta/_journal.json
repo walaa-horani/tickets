@@ -36,6 +36,20 @@
       "when": 1798298485087,
       "tag": "0004_event_category_grant",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798297874877,
+      "tag": "0005_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798297876777,
+      "tag": "0006_auth_guards",
+      "breakpoints": true
     }
   ]
 }

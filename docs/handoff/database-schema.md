@@ -18,7 +18,7 @@ There are **no automated tests**, by decision: testing will be manual once the U
 Checked once by hand on a throwaway PostgreSQL 18 server: typecheck, lint, no schema drift, migrations on an empty database, tenant isolation on all tables, 8 buyers racing for 1 seat, 15 buyers for 5 places, and the order and ticket rules above.
 
 ## Neon
-- Project `tickets` (PostgreSQL 18, us-east-2), database `tickets`. All 3 migrations were applied on 2026-12-26. The tables are empty. The earlier project with the old schema was deleted.
+- Project `tickets` (PostgreSQL 18, us-east-2), database `tickets`. All 3 migrations were applied on 2026-12-26. Later migrations and demo data: see `auth.md`. The earlier project with the old schema was deleted.
 - `DATABASE_URL`: pooled, logs in as `app_user`. `DATABASE_MIGRATION_URL`: direct, logs in as the owner `tickets_owner`. Never use the owner at runtime.
 - Both are in the local `.env`, which Git ignores. Run later migrations with `pnpm db:migrate`.
 
@@ -30,9 +30,9 @@ Checked once by hand on a throwaway PostgreSQL 18 server: typecheck, lint, no sc
 
 ## Pending
 - Proof of payment: the database does not yet tie `CONFIRMED` to a Stripe event. Add `processed_stripe_events` with the webhook.
-- Creating tenants, and finding a tenant before login: `app_user` can do neither. Design a separate role with auth.
+- Creating tenants, and finding a tenant from its domain: `app_user` can do neither. Design a separate role for it.
 - The database does not check that an order total matches its items, or that an event is `PUBLISHED`. Checkout must.
 - Payments, refunds, check-ins, QR data, CI and automated tests.
 
 ## Next step
-Build the UI, then Checkout on `withTenant`.
+Stripe Checkout on `withTenant`. The UI and auth are done, see `ui.md` and `auth.md`.

@@ -13,12 +13,12 @@ Branch `feature/ui`, up to date with `main` (schema and CI merged).
 2. Set `DEV_TENANT_ID` to an existing tenant. Neon is empty and `demo:seed` refuses non-local databases, so use a local PostgreSQL 18 for the demo: `pnpm db:migrate`, `ALTER ROLE app_user LOGIN PASSWORD '...'`, `pnpm demo:seed`.
 3. `pnpm dev`. After a checkout, `pnpm demo:settle <orderId> confirm`.
 
-`pnpm start` and deployments fail on purpose until auth exists.
+`/dashboard` needs a login, see `auth.md`. `pnpm start` and deployments fail on purpose until storefront domains exist.
 
 ## Where the missing parts plug in
 | Part | Replace |
 |---|---|
-| Auth, storefront domains | `src/server/tenant.ts`. It reads `DEV_TENANT_ID` and throws in production, because nothing protects the dashboard yet. |
+| Storefront domains | `storefrontTenantId` in `src/server/tenant.ts`. It reads `DEV_TENANT_ID` and throws in production. |
 | Stripe | End of `startCheckout` in `src/app/actions/checkout.ts`. |
 | Expiring unpaid orders | Nothing does this yet: a `PENDING` order holds its places for good. |
 
@@ -38,4 +38,4 @@ Branch `feature/ui`, up to date with `main` (schema and CI merged).
 - Automated tests, including CLAUDE.md's required ones. Search, price change, checkout, sold out, release, confirmation and event forms were checked once in a browser against a throwaway PostgreSQL 18. So was one order requested as another tenant, which was not found. Nothing was run against Neon.
 
 ## Next step
-Auth and tenant resolution, then Stripe Checkout.
+Stripe Checkout. Auth is done, see `auth.md`.

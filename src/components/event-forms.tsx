@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 import { addTicketType, createEvent, updateEvent, type FormState } from "@/app/actions/events";
+import { Input, Labelled, Submit } from "./form-fields";
 import { useFormAction } from "./use-form-action";
 
 interface EventValues {
@@ -95,45 +95,6 @@ function TicketTypeFields({ state }: { state: FormState }) {
           </select>
         )}
       </Labelled>
-    </div>
-  );
-}
-
-function Input({ label, state, className, ...input }: { label: string; name: string; state: FormState } & InputHTMLAttributes<HTMLInputElement>) {
-  const error = state.fields?.[input.name]?.[0];
-  return (
-    <Labelled label={label} error={error} className={className}>
-      {(id) => (
-        <input id={id} autoComplete="off" aria-invalid={Boolean(error)} aria-describedby={`${id}-error`} className="field" {...input} />
-      )}
-    </Labelled>
-  );
-}
-
-function Labelled({ label, error, className, children }: { label: string; error?: string; className?: string; children: (id: string) => ReactNode }) {
-  const id = useId();
-  return (
-    <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">
-        {label}
-      </label>
-      {children(id)}
-      <p id={`${id}-error`} className="mt-1.5 text-sm text-bad empty:hidden">
-        {error}
-      </p>
-    </div>
-  );
-}
-
-function Submit({ state, pending, label }: { state: FormState; pending: boolean; label: string }) {
-  return (
-    <div className="flex flex-wrap items-center gap-4">
-      <button type="submit" disabled={pending} className="button">
-        {pending ? "Saving" : label}
-      </button>
-      <p role="status" className={`text-sm ${state.error ? "text-bad" : "text-ok"}`}>
-        {!pending && (state.error ?? state.ok)}
-      </p>
     </div>
   );
 }

@@ -1,11 +1,14 @@
 /**
  * Demo data for a local database. Connects as the table owner (DATABASE_MIGRATION_URL).
  *
- *   pnpm demo:seed                          creates one tenant with events, prints DEV_TENANT_ID
+ *   pnpm demo:seed                          creates one tenant with events and one user per role,
+ *                                           prints DEV_TENANT_ID and the users' shared password
  *   pnpm demo:settle <orderId> confirm      stands in for the Stripe webhook and Workflow
  *   pnpm demo:settle <orderId> fail
  */
+import { randomBytes } from "node:crypto";
 import { Client } from "pg";
+import { hashPassword } from "../src/lib/password.ts";
 
 const url = process.env.DATABASE_MIGRATION_URL;
 if (!url) throw new Error("DATABASE_MIGRATION_URL is not set");
@@ -61,7 +64,21 @@ async function seed() {
       );
     }
   }
+  const password = randomBytes(9).toString("base64url");
+  for (const role of ["OWNER", "ADMIN", "STAFF", "SCANNER", "CUSTOMER"]) {
+    const name = role.toLowerCase();
+    const user = await db.query<{ id: string }>(
+      "insert into users (tenant_id, email, name, role) values ($1, $2, $3, $4) returning id",
+      [tenantId, `${name}@example.com`, `Demo ${name}`, role],
+    );
+    await db.query("insert into user_passwords (tenant_id, user_id, password_hash) values ($1, $2, $3)", [
+      tenantId,
+      user.rows[0]?.id,
+      await hashPassword(password),
+    ]);
+  }
   console.log(`DEV_TENANT_ID=${tenantId}`);
+  console.log(`Sign in as owner@, admin@, staff@, scanner@ or customer@example.com with password ${password}`);
 }
 
 async function settle(id: string, result: "confirm" | "fail") {

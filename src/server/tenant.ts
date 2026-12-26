@@ -1,31 +1,39 @@
 import "server-only";
 import { eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 import { withTenant } from "@/db";
-import { tenants } from "@/db/schema";
+import { tenants, userRole } from "@/db/schema";
+import { getSession } from "./session";
+
+type Role = (typeof userRole.enumValues)[number];
+
+const ORGANIZER_ROLES: Role[] = ["OWNER", "ADMIN", "STAFF"];
+export const isOrganizer = (role: Role) => ORGANIZER_ROLES.includes(role);
 
 /**
- * Stand-in until auth exists. Every page and action gets its tenant from this file, so real
- * sessions and storefront domains replace these two functions and nothing else.
+ * The tenant whose public pages, including /login, are being visited.
  *
- * It fails in production on purpose: there is no sign-in protecting the dashboard yet.
+ * Stand-in until storefront domains exist: replace this function and nothing else. It fails in
+ * production on purpose, because every visitor would get the same tenant.
  */
-async function devTenantId(): Promise<string> {
+export const storefrontTenantId = cache(async (): Promise<string> => {
   await connection();
   if (process.env.NODE_ENV === "production") {
-    throw new Error("Tenant resolution is not implemented: build auth before deploying");
+    throw new Error("Storefront tenant resolution is not implemented: build it before deploying");
   }
   const id = process.env.DEV_TENANT_ID;
   if (!id) throw new Error("DEV_TENANT_ID is not set. See .env.example");
   return id;
-}
+});
 
-/** The tenant whose public pages are being visited. */
-export const storefrontTenantId = cache(devTenantId);
-
-/** The tenant of the signed-in organizer. Must also check role OWNER, ADMIN or STAFF once users can sign in. */
-export const requireOrganizer = cache(devTenantId);
+/** The signed-in organizer's tenant. Sends everyone else to /login, which tells them why. */
+export const requireOrganizer = cache(async (): Promise<string> => {
+  const session = await getSession();
+  if (!session || !isOrganizer(session.role)) redirect("/login");
+  return session.tenantId;
+});
 
 export const getTenantName = cache(async (tenantId: string) => {
   const [tenant] = await withTenant(tenantId, (tx) =>
