@@ -32,6 +32,7 @@ async function Editor({ params }: { params: Props["params"] }) {
           event={{
             id: event.id,
             title: event.title,
+            category: event.category,
             status: event.status,
             startsAt: toInputDateTime(event.startsAt),
             endsAt: toInputDateTime(event.endsAt),

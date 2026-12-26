@@ -10,6 +10,7 @@ export const events = pgTable(
     tenantId: uuid("tenant_id").notNull().references(() => tenants.tenantId),
     id: id(),
     title: text("title").notNull(),
+    category: text("category").notNull().default("Other"),
     status: eventStatus("status").notNull().default("DRAFT"),
     startsAt: timestamptz("starts_at").notNull(),
     endsAt: timestamptz("ends_at").notNull(),
