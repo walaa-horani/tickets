@@ -18,13 +18,17 @@
   },
   "dependencies": {
     "@upstash/redis": "^1.41.1",
+    "@upstash/workflow": "^1.6.0",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.3",
     "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "resend": "^6.51.2",
     "server-only": "^0.0.1",
+    "stripe": "^23.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -33,6 +37,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "drizzle-kit": "^0.31.11",

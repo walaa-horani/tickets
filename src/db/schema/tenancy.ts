@@ -12,11 +12,16 @@ export const tenants = pgTable(
     name: text("name").notNull(),
     /** Basis points: 250 is 2.5%. */
     platformFeeBps: integer("platform_fee_bps").notNull().default(0),
+    /** Connected account that receives this tenant's payments. NULL until linked, then final. */
+    stripeAccountId: text("stripe_account_id"),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex("tenants_slug_key").on(t.slug),
+    // Two tenants sharing an account could act on each other's payments.
+    uniqueIndex("tenants_stripe_account_id_key").on(t.stripeAccountId),
     check("tenants_slug_format", sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
+    check("tenants_stripe_account_id_format", sql`${t.stripeAccountId} ~ '^acct_[A-Za-z0-9]+$'`),
     check("tenants_platform_fee_range", sql`${t.platformFeeBps} between 0 and 10000`),
     tenantIsolation(),
   ],

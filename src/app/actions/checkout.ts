@@ -1,117 +1,101 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, gt, sql } from "drizzle-orm";
+import Stripe from "stripe";
 import { z } from "zod";
-import { withTenant } from "@/db";
 import { pgError } from "@/db/errors";
-import { events, orderItems, orders, tenants, ticketTypes } from "@/db/schema";
+import { appUrl } from "@/server/app-url";
+import { failOrder } from "@/server/fulfilment/fail-order";
 import { log } from "@/server/log";
+import { placeOrder, saveCheckoutSession } from "@/server/place-order";
+import { lockSeats, releaseSeats } from "@/server/redis/seat-lock";
+import { createCheckoutSession } from "@/server/stripe";
 import { storefrontTenantId } from "@/server/tenant";
 
-const HOLD_MINUTES = 30;
+const MAX_TICKETS = 10;
+const SEAT_TAKEN = "Someone else just took one of these seats. Choose another.";
 
 const input = z.object({
-  eventId: z.uuid(),
-  ticketTypeId: z.uuid(),
-  quantity: z.coerce.number().int().min(1).max(10),
+  eventId: z.uuid().toLowerCase(),
+  ticketTypeId: z.uuid().toLowerCase(),
+  want: z.union([
+    z.object({
+      seatIds: z
+        .array(z.uuid().toLowerCase())
+        .min(1)
+        .max(MAX_TICKETS)
+        .refine((ids) => new Set(ids).size === ids.length),
+    }),
+    z.object({ quantity: z.number().int().min(1).max(MAX_TICKETS) }),
+  ]),
   email: z.string().trim().toLowerCase().pipe(z.email()),
-  checkoutKey: z.uuid(),
+  checkoutKey: z.uuid().toLowerCase(),
 });
 
-export type CheckoutResult = { orderId: string } | { error: string };
+export type CheckoutInput = z.input<typeof input>;
+export type CheckoutResult = { url: string } | { error: string };
 
 /**
- * Creates a PENDING order that holds its places. Repeating a checkoutKey returns the same order.
- *
- * Next step: create the Stripe Checkout Session after the transaction, with tenant_id and
- * correlation_id in its metadata, and return its URL instead.
+ * Locks the seats, creates a PENDING order and returns the address of Stripe's payment page.
+ * Nothing is confirmed here: that waits for Stripe's webhook. Repeating a checkoutKey is safe.
  */
-export async function startCheckout(raw: z.input<typeof input>): Promise<CheckoutResult> {
+export async function startCheckout(raw: CheckoutInput): Promise<CheckoutResult> {
   const tenantId = await storefrontTenantId();
   const parsed = input.safeParse(raw);
-  if (!parsed.success) return { error: "Check your email address and number of tickets." };
-  const { eventId, ticketTypeId, quantity, email, checkoutKey } = parsed.data;
-  const correlationId = randomUUID();
+  if (!parsed.success) return { error: "Check your email address and tickets." };
+  const { eventId, want, checkoutKey } = parsed.data;
+  const seatIds = "seatIds" in want ? want.seatIds : [];
+  const correlationId: string = randomUUID();
+  const trace = { tenant_id: tenantId, correlation_id: correlationId };
 
+  if (seatIds.length > 0 && !(await lockSeats(tenantId, eventId, seatIds, checkoutKey))) {
+    log("info", "seats already locked", { ...trace, event_id: eventId });
+    return { error: SEAT_TAKEN };
+  }
+
+  let placed;
   try {
-    const result = await withTenant(tenantId, async (tx) => {
-      // The price always comes from the database, never from the page or the cache.
-      const [offer] = await tx
-        .select({
-          title: events.title,
-          typeName: ticketTypes.name,
-          priceMinor: ticketTypes.priceMinor,
-          currency: ticketTypes.currency,
-          feeBps: tenants.platformFeeBps,
-        })
-        .from(ticketTypes)
-        .innerJoin(events, and(eq(events.tenantId, ticketTypes.tenantId), eq(events.id, ticketTypes.eventId)))
-        .innerJoin(tenants, eq(tenants.tenantId, ticketTypes.tenantId))
-        .where(
-          and(
-            eq(ticketTypes.tenantId, tenantId),
-            eq(ticketTypes.eventId, eventId),
-            eq(ticketTypes.id, ticketTypeId),
-            eq(ticketTypes.admission, "GENERAL"),
-            eq(events.status, "PUBLISHED"),
-            gt(events.endsAt, sql`now()`),
-          ),
-        );
-      if (!offer) return undefined;
-
-      const totalMinor = offer.priceMinor * quantity;
-      const [created] = await tx
-        .insert(orders)
-        .values({
-          tenantId,
-          buyerEmail: email,
-          totalMinor,
-          platformFeeMinor: Math.round((totalMinor * offer.feeBps) / 10_000),
-          currency: offer.currency,
-          correlationId,
-          checkoutKey,
-          expiresAt: sql`now() + make_interval(mins => ${HOLD_MINUTES})`,
-        })
-        .onConflictDoNothing({ target: [orders.tenantId, orders.checkoutKey] })
-        .returning({ id: orders.id });
-
-      if (!created) {
-        const [existing] = await tx
-          .select({ id: orders.id, correlationId: orders.correlationId })
-          .from(orders)
-          .where(and(eq(orders.tenantId, tenantId), eq(orders.checkoutKey, checkoutKey)));
-        return existing && { ...existing, repeated: true };
-      }
-
-      await tx.insert(orderItems).values({
-        tenantId,
-        orderId: created.id,
-        eventId,
-        ticketTypeId,
-        quantity,
-        unitPriceMinor: offer.priceMinor,
-        currency: offer.currency,
-        eventTitle: offer.title,
-        ticketTypeName: offer.typeName,
-      });
-      return { id: created.id, correlationId, repeated: false };
-    });
-
-    if (!result) return { error: "This ticket is no longer on sale." };
-    log("info", "checkout started", {
-      tenant_id: tenantId,
-      correlation_id: result.correlationId,
-      order_id: result.id,
-      repeated: result.repeated,
-    });
-    return { orderId: result.id };
+    placed = await placeOrder(tenantId, { ...parsed.data, correlationId });
   } catch (error) {
     const cause = pgError(error);
+    // The transaction was rejected, so nobody needs these locks. After a lost connection the order may exist.
+    if (cause?.constraint) await releaseSeats(tenantId, eventId, seatIds, checkoutKey);
+    if (cause?.constraint === "order_items_active_seat_key") return { error: SEAT_TAKEN };
     if (cause?.constraint === "ticket_types_reserved_range") {
       return { error: "Not enough tickets left. Try a smaller number." };
     }
-    log("error", "checkout failed", { tenant_id: tenantId, correlation_id: correlationId, code: cause?.code });
+    log("error", "checkout failed", { ...trace, code: cause?.code });
     return { error: "Checkout did not go through. Nothing was charged. Try again." };
+  }
+  if ("error" in placed) {
+    await releaseSeats(tenantId, eventId, seatIds, checkoutKey);
+    return placed;
+  }
+
+  const { order, repeated } = placed;
+  // A repeat keeps the correlation ID of the first attempt.
+  trace.correlation_id = order.correlationId;
+  log("info", "order placed", { ...trace, order_id: order.id, repeated });
+  const orderPage = appUrl(`/orders/${order.id}`);
+  if (order.status !== "PENDING") return { url: orderPage };
+
+  try {
+    const session = await createCheckoutSession(order);
+    if (!session.url) throw new Error("Stripe returned no payment page");
+    await saveCheckoutSession(tenantId, order.id, session.id);
+    log("info", "checkout session created", { ...trace, order_id: order.id, stripe_session_id: session.id });
+    return { url: session.url };
+  } catch (error) {
+    const stripeError = error instanceof Stripe.errors.StripeError ? error : undefined;
+    log("error", "checkout session failed", {
+      ...trace,
+      order_id: order.id,
+      code: stripeError?.code ?? stripeError?.type,
+      stripe_request_id: stripeError?.requestId,
+    });
+    // 409: another request is opening the same checkout right now. Leave the order to it.
+    if (stripeError?.statusCode === 409) return { error: "The payment page is still opening. Try again." };
+    await failOrder(tenantId, order.id, "CHECKOUT_NOT_CREATED");
+    return { url: orderPage };
   }
 }

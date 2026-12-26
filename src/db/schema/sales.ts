@@ -27,6 +27,8 @@ export const orders = pgTable(
     /** Set by a trigger when the status changes, like failedAt. */
     confirmedAt: timestamptz("confirmed_at"),
     failedAt: timestamptz("failed_at"),
+    /** Stops a late replay from emailing the buyer again. */
+    confirmationEmailSentAt: timestamptz("confirmation_email_sent_at"),
     createdAt: createdAt(),
   },
   (t) => [

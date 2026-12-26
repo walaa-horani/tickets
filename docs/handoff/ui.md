@@ -3,7 +3,7 @@
 Branch `feature/ui`, up to date with `main` (schema and CI merged).
 
 ## Done
-- `/`: event search, event cards, checkout dialog. Checkout creates a real `PENDING` order that holds its places.
+- `/`: event search, event cards, checkout dialog. Payment and the seat picker: see `async-checkout.md`.
 - `/orders/[orderId]`: live status, correlation ID, one QR code per ticket.
 - `/dashboard`: events with quick price edit, live orders. `/dashboard/events/new` and `/dashboard/events/[eventId]` create and edit.
 - `pnpm demo:seed` and `pnpm demo:settle <orderId> confirm|fail`, for local databases only. `settle` stands in for Stripe and Workflow.
@@ -11,7 +11,7 @@ Branch `feature/ui`, up to date with `main` (schema and CI merged).
 ## Run it
 1. Copy `.env.example` to `.env` and fill it in. `database-schema.md` describes the Neon URLs; `TICKET_QR_SECRET` is any 32 or more random characters.
 2. Set `DEV_TENANT_ID` to an existing tenant. Neon is empty and `demo:seed` refuses non-local databases, so use a local PostgreSQL 18 for the demo: `pnpm db:migrate`, `ALTER ROLE app_user LOGIN PASSWORD '...'`, `pnpm demo:seed`.
-3. `pnpm dev`. After a checkout, `pnpm demo:settle <orderId> confirm`.
+3. `pnpm dev`. Checkout needs Stripe, see `async-checkout.md`. `pnpm demo:settle <orderId> confirm` settles a `PENDING` order by hand.
 
 `/dashboard` needs a login, see `auth.md`. `pnpm start` and deployments fail on purpose until storefront domains exist.
 
@@ -19,8 +19,6 @@ Branch `feature/ui`, up to date with `main` (schema and CI merged).
 | Part | Replace |
 |---|---|
 | Storefront domains | `storefrontTenantId` in `src/server/tenant.ts`. It reads `DEV_TENANT_ID` and throws in production. |
-| Stripe | End of `startCheckout` in `src/app/actions/checkout.ts`. |
-| Expiring unpaid orders | Nothing does this yet: a `PENDING` order holds its places for good. |
 
 ## Decisions
 - Catalog details are cached in Redis, see `redis-search.md`. Stock is never cached.
@@ -32,10 +30,9 @@ Branch `feature/ui`, up to date with `main` (schema and CI merged).
 - ESLint uses `@next/eslint-plugin-next` directly: `eslint-config-next` depends on a plugin that does not support ESLint 10.
 
 ## Pending
-- Seat picker. Seated ticket types show "Not online".
 - Rate limit on checkout.
 - CI does not run `pnpm build` yet.
 - Automated tests, including CLAUDE.md's required ones. Search, price change, checkout, sold out, release, confirmation and event forms were checked once in a browser against a throwaway PostgreSQL 18. So was one order requested as another tenant, which was not found. Nothing was run against Neon.
 
 ## Next step
-Stripe Checkout. Auth is done, see `auth.md`.
+See `async-checkout.md`.
