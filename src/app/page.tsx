@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { Checkout } from "@/components/checkout";
 import { SearchBar } from "@/components/search-bar";
@@ -5,14 +6,19 @@ import { SearchComparison } from "@/components/search-comparison";
 import { SiteHeader, Skeleton } from "@/components/site-header";
 import { formatClock, formatDay, formatMoney, formatMonth, formatWeekdayTime } from "@/lib/format";
 import { getCatalog, getPlacesLeft, searchEventIds, type CatalogEvent } from "@/server/catalog";
-import { storefrontTenantId } from "@/server/tenant";
+import { getSession } from "@/server/session";
+import { isOrganizer, storefrontTenantId } from "@/server/tenant";
 
 type SearchParams = PageProps<"/">["searchParams"];
 
 export default function BookingPage({ searchParams }: PageProps<"/">) {
   return (
     <>
-      <SiteHeader href="/" tenant={storefrontTenantId} />
+      <SiteHeader href="/" tenant={storefrontTenantId}>
+        <Suspense fallback={<Skeleton className="h-11 w-24" />}>
+          <AccountLink />
+        </Suspense>
+      </SiteHeader>
       <main className="mx-auto max-w-6xl px-5 py-10 sm:py-14">
         <h1 className="mb-6 text-4xl font-bold sm:text-5xl">Upcoming events</h1>
         <Suspense fallback={<Skeleton className="h-14 w-full" />}>
@@ -28,6 +34,16 @@ export default function BookingPage({ searchParams }: PageProps<"/">) {
         </Suspense>
       </main>
     </>
+  );
+}
+
+async function AccountLink() {
+  const session = await getSession();
+  const organizer = session && isOrganizer(session.role);
+  return (
+    <Link href={organizer ? "/dashboard" : "/login"} className="button-quiet shrink-0">
+      {organizer ? "Dashboard" : session ? "Account" : "Log in"}
+    </Link>
   );
 }
 
