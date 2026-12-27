@@ -22,7 +22,9 @@ Branch `feature/signup`, built on `feature/marketplace`. Merge the older branche
 ## Checked
 Typecheck, lint, existing tests, build. In Chrome with three separate sessions against Neon: both kinds of sign-up, a used email, a short password, a new event on the booking page and in search, isolation between two companies, an unpaid purchase in `/tickets`, logout and login. The test data was removed. No new automated tests, by decision.
 
-**Not checked:** a completed payment, and Stripe onboarding of a new company.
+On 2026-12-27 the user also paid for two seats with a test card: both tickets were issued. One confirmation email was sent. The other was refused by Resend, whose test sender delivers only to the account's own address, so that run went through its retries into the DLQ. Of two buyers wanting one seat, the second was turned away.
+
+**Not checked:** Stripe onboarding of a new company.
 
 ## Pending
 - Before production: rate limits, email verification, password reset.
@@ -30,4 +32,4 @@ Typecheck, lint, existing tests, build. In Chrome with three separate sessions a
 - The booking page reads at most 24 companies, each with its own queries.
 
 ## Next step
-Buy a Riverside ticket with a Stripe test card while logged in as a buyer.
+Ticket scanning, see `ticket-scan.md`.
