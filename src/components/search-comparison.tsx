@@ -1,8 +1,8 @@
 import { compareSearch, type Timing } from "@/server/search-comparison";
 
 /** Demo panel: the same search in Redis and in PostgreSQL. Shown only with SEARCH_COMPARISON=true. */
-export async function SearchComparison({ tenantId, query }: { tenantId: string; query: string }) {
-  const { redis, database } = await compareSearch(tenantId, query);
+export async function SearchComparison({ tenantIds, query }: { tenantIds: string[]; query: string }) {
+  const { redis, database } = await compareSearch(tenantIds, query);
   return (
     <section aria-label="Search comparison" className="mt-4 rounded-xl border border-line bg-panel p-5">
       <dl className="grid grid-cols-2 gap-6">

@@ -8,7 +8,7 @@ import { userPasswords, users } from "@/db/schema";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { log } from "@/server/log";
 import { endSession, startSession } from "@/server/session";
-import { isOrganizer, storefrontTenantId } from "@/server/tenant";
+import { isOrganizer, marketplaceTenantIds } from "@/server/tenant";
 import type { FormState } from "./events";
 
 const credentials = z.object({
@@ -19,12 +19,8 @@ const credentials = z.object({
 // Checked when the email is unknown, so both cases take equally long and do not reveal who has an account.
 let unknownUserHash: Promise<string> | undefined;
 
-export async function login(_: FormState, form: FormData): Promise<FormState> {
-  const tenantId = await storefrontTenantId();
-  const parsed = credentials.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: "Check the highlighted fields.", fields: z.flattenError(parsed.error).fieldErrors };
-  const { email, password } = parsed.data;
-
+/** The active user with this email and password in one company, or undefined. */
+async function findUser(tenantId: string, email: string, password: string) {
   const [user] = await withTenant(tenantId, (tx) =>
     tx
       .select({ id: users.id, role: users.role, passwordHash: userPasswords.passwordHash })
@@ -33,13 +29,33 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
       .where(and(eq(users.tenantId, tenantId), eq(users.email, email), isNull(users.disabledAt))),
   );
   const correct = await verifyPassword(password, user?.passwordHash ?? (await (unknownUserHash ??= hashPassword(crypto.randomUUID()))));
-  if (!user || !correct) {
-    log("info", "login failed", { tenant_id: tenantId, user_id: user?.id });
+  return user && correct ? { tenantId, id: user.id, role: user.role } : undefined;
+}
+
+/**
+ * One login for every company on the booking page. Each company is asked separately, and the session
+ * then belongs to the company whose password matched, so it opens that company's dashboard only.
+ */
+export async function login(_: FormState, form: FormData): Promise<FormState> {
+  const tenantIds = await marketplaceTenantIds();
+  const parsed = credentials.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: "Check the highlighted fields.", fields: z.flattenError(parsed.error).fieldErrors };
+  const { email, password } = parsed.data;
+
+  const matches = (await Promise.all(tenantIds.map((tenantId) => findUser(tenantId, email, password)))).filter((user) => user !== undefined);
+  const [user, ...others] = matches;
+  if (!user) {
+    log("info", "login failed", { tenant_id: tenantIds.join(",") });
     return { error: "Wrong email or password." };
   }
+  // The same email may exist in two companies. Never guess which one was meant.
+  if (others.length > 0) {
+    log("error", "login matches several companies", { tenant_id: matches.map((match) => match.tenantId).join(",") });
+    return { error: "This login exists at more than one company. Ask one of them to change it." };
+  }
 
-  await startSession(tenantId, user.id);
-  log("info", "login succeeded", { tenant_id: tenantId, user_id: user.id });
+  await startSession(user.tenantId, user.id);
+  log("info", "login succeeded", { tenant_id: user.tenantId, user_id: user.id });
   redirect(isOrganizer(user.role) ? "/dashboard" : "/login");
 }
 

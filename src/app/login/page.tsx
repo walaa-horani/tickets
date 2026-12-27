@@ -5,14 +5,14 @@ import { LoginForm } from "@/components/login-form";
 import { LogoutButton } from "@/components/logout-button";
 import { SiteHeader, Skeleton } from "@/components/site-header";
 import { getSession } from "@/server/session";
-import { isOrganizer, storefrontTenantId } from "@/server/tenant";
+import { isOrganizer } from "@/server/tenant";
 
 export const metadata: Metadata = { title: "Log in" };
 
 export default function LoginPage() {
   return (
     <>
-      <SiteHeader href="/" tenant={storefrontTenantId} />
+      <SiteHeader href="/" />
       <main className="mx-auto max-w-md px-5 py-10 sm:py-14">
         <h1 className="mb-6 text-4xl font-bold">Log in</h1>
         <div className="rounded-xl border border-line bg-panel p-6">

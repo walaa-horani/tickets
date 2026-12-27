@@ -5,16 +5,16 @@ import { SearchBar } from "@/components/search-bar";
 import { SearchComparison } from "@/components/search-comparison";
 import { SiteHeader, Skeleton } from "@/components/site-header";
 import { formatClock, formatDay, formatMoney, formatMonth, formatWeekdayTime } from "@/lib/format";
-import { getCatalog, getPlacesLeft, searchEventIds, type CatalogEvent } from "@/server/catalog";
+import { getListings, type Listing } from "@/server/marketplace";
 import { getSession } from "@/server/session";
-import { isOrganizer, storefrontTenantId } from "@/server/tenant";
+import { isOrganizer, marketplaceTenantIds } from "@/server/tenant";
 
 type SearchParams = PageProps<"/">["searchParams"];
 
 export default function BookingPage({ searchParams }: PageProps<"/">) {
   return (
     <>
-      <SiteHeader href="/" tenant={storefrontTenantId}>
+      <SiteHeader href="/">
         <Suspense fallback={<Skeleton className="h-11 w-24" />}>
           <AccountLink />
         </Suspense>
@@ -50,34 +50,33 @@ async function AccountLink() {
 const readQuery = ({ q }: Awaited<SearchParams>) => (typeof q === "string" ? q : "").trim().slice(0, 100);
 
 async function Comparison({ searchParams }: { searchParams: SearchParams }) {
-  const [tenantId, query] = await Promise.all([storefrontTenantId(), searchParams.then(readQuery)]);
+  const [tenantIds, query] = await Promise.all([marketplaceTenantIds(), searchParams.then(readQuery)]);
   if (!query) return null;
   // The key shows the placeholder again for each new search.
   return (
     <Suspense key={query} fallback={<Skeleton className="mt-4 h-28" />}>
-      <SearchComparison tenantId={tenantId} query={query} />
+      <SearchComparison tenantIds={tenantIds} query={query} />
     </Suspense>
   );
 }
 
 async function Results({ searchParams }: { searchParams: SearchParams }) {
-  const [tenantId, query] = await Promise.all([storefrontTenantId(), searchParams.then(readQuery)]);
-  const ids = await searchEventIds(tenantId, query);
-  const [catalog, placesLeft] = await Promise.all([getCatalog(tenantId, ids), getPlacesLeft(tenantId, ids)]);
+  const query = readQuery(await searchParams);
+  const listings = await getListings(query);
 
-  if (catalog.length === 0) {
+  if (listings.length === 0) {
     return (
       <p className="mt-10 text-lg text-muted">
         {query ? `No events match “${query}”. Try a shorter word.` : "No events on sale right now. Check back soon."}
       </p>
     );
   }
-  const oldest = new Date(Math.min(...catalog.map((event) => event.cachedAt.getTime())));
+  const oldest = new Date(Math.min(...listings.map(({ event }) => event.cachedAt.getTime())));
   return (
     <>
       <ul className="mt-10 grid gap-5 lg:grid-cols-2">
-        {catalog.map((event) => (
-          <EventCard key={event.id} event={event} placesLeft={placesLeft} />
+        {listings.map((listing) => (
+          <EventCard key={listing.event.id} {...listing} />
         ))}
       </ul>
       <p className="mt-6 text-sm text-muted tabular-nums">Prices as of {formatClock(oldest)}</p>
@@ -85,7 +84,7 @@ async function Results({ searchParams }: { searchParams: SearchParams }) {
   );
 }
 
-function EventCard({ event, placesLeft }: { event: CatalogEvent; placesLeft: Map<string, number> }) {
+function EventCard({ event, organizer, placesLeft }: Listing) {
   const cheapest = event.ticketTypes[0];
   if (!cheapest) return null;
   const when = formatWeekdayTime(event.startsAt);
@@ -98,6 +97,7 @@ function EventCard({ event, placesLeft }: { event: CatalogEvent; placesLeft: Map
       <div className="tear flex min-w-0 flex-1 flex-col gap-6 p-5 sm:p-6">
         <div>
           <h2 className="text-xl font-bold break-words sm:text-2xl">{event.title}</h2>
+          <p className="mt-1 font-semibold break-words">By {organizer}</p>
           <p className="mt-1 text-muted">
             {event.category}, {when}
           </p>

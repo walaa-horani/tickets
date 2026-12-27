@@ -7,10 +7,10 @@ import { pgError } from "@/db/errors";
 import { appUrl } from "@/server/app-url";
 import { failOrder } from "@/server/fulfilment/fail-order";
 import { log } from "@/server/log";
+import { findEventTenant } from "@/server/marketplace";
 import { placeOrder, saveCheckoutSession } from "@/server/place-order";
 import { lockSeats, releaseSeats } from "@/server/redis/seat-lock";
 import { createCheckoutSession } from "@/server/stripe";
-import { storefrontTenantId } from "@/server/tenant";
 
 const MAX_TICKETS = 10;
 const SEAT_TAKEN = "Someone else just took one of these seats. Choose another.";
@@ -40,10 +40,12 @@ export type CheckoutResult = { url: string } | { error: string };
  * Nothing is confirmed here: that waits for Stripe's webhook. Repeating a checkoutKey is safe.
  */
 export async function startCheckout(raw: CheckoutInput): Promise<CheckoutResult> {
-  const tenantId = await storefrontTenantId();
   const parsed = input.safeParse(raw);
   if (!parsed.success) return { error: "Check your email address and tickets." };
   const { eventId, want, checkoutKey } = parsed.data;
+  // The organizer who gets paid is looked up here, never sent by the browser.
+  const tenantId = await findEventTenant(eventId);
+  if (!tenantId) return { error: "This ticket is no longer on sale." };
   const seatIds = "seatIds" in want ? want.seatIds : [];
   const correlationId: string = randomUUID();
   const trace = { tenant_id: tenantId, correlation_id: correlationId };

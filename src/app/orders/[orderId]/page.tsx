@@ -6,23 +6,22 @@ import { z } from "zod";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { CorrelationBadge } from "@/components/correlation-badge";
 import { OrderProgress } from "@/components/order-progress";
-import { SiteHeader, Skeleton } from "@/components/site-header";
+import { Organizer, SiteHeader, Skeleton } from "@/components/site-header";
 import { StatusBadge } from "@/components/status-badge";
 import { formatDateTime, formatMoney } from "@/lib/format";
-import { getOrder } from "@/server/orders";
+import { findOrder } from "@/server/marketplace";
 import { signTicket } from "@/server/qr-token";
-import { storefrontTenantId } from "@/server/tenant";
 
 // The URL gives access to the tickets, so keep it out of search engines and referrers.
 export const metadata: Metadata = { title: "Your order", robots: { index: false }, referrer: "no-referrer" };
 
 type Props = PageProps<"/orders/[orderId]">;
-type Order = NonNullable<Awaited<ReturnType<typeof getOrder>>>;
+type Order = NonNullable<Awaited<ReturnType<typeof findOrder>>>["order"];
 
 export default function OrderPage({ params }: Props) {
   return (
     <>
-      <SiteHeader href="/" tenant={storefrontTenantId} />
+      <SiteHeader href="/" />
       <main className="mx-auto max-w-3xl px-5 py-10 sm:py-14">
         <Suspense fallback={<Skeleton className="h-96" />}>
           <OrderDetails params={params} />
@@ -40,9 +39,10 @@ const FAILURE = {
 };
 
 async function OrderDetails({ params }: { params: Props["params"] }) {
-  const [tenantId, { orderId }] = await Promise.all([storefrontTenantId(), params]);
-  const order = z.uuid().safeParse(orderId).success ? await getOrder(tenantId, orderId) : undefined;
-  if (!order) notFound();
+  const { orderId } = await params;
+  const found = z.uuid().safeParse(orderId).success ? await findOrder(orderId) : undefined;
+  if (!found) notFound();
+  const { tenantId, order } = found;
 
   const expected = order.items.reduce((sum, item) => sum + item.quantity, 0);
   const ready = order.status === "CONFIRMED" && order.tickets.length >= expected;
@@ -51,6 +51,7 @@ async function OrderDetails({ params }: { params: Props["params"] }) {
   return (
     <>
       {!ready && order.status !== "FAILED" && <AutoRefresh seconds={2} />}
+      <Organizer tenantId={tenantId} />
       <div className="flex flex-wrap items-center gap-3">
         <StatusBadge status={order.status} />
         <CorrelationBadge id={order.correlationId} />
