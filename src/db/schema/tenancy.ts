@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, integer, pgTable, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, index, integer, pgTable, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { userRole } from "./enums";
 import { createdAt, id, tenantIsolation, timestamptz } from "./shared";
 
@@ -42,6 +42,8 @@ export const users = pgTable(
   (t) => [
     primaryKey({ name: "users_pkey", columns: [t.tenantId, t.id] }),
     uniqueIndex("users_email_key").on(t.tenantId, t.email),
+    // Login knows only the email, not the tenant. Used by find_login.
+    index("users_login_email_idx").on(t.email),
     check("users_email_lowercase", sql`${t.email} = lower(${t.email})`),
     tenantIsolation(),
   ],

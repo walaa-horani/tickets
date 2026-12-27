@@ -1,8 +1,41 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { withTenant } from "@/db";
+import type { Account } from "@/db/directory";
 import { events, orderItems, orders, seats, tickets } from "@/db/schema";
 import { formatSeat } from "@/lib/format";
+
+const BUYER_ORDER_LIMIT = 50;
+
+/** One company's orders by a signed-in buyer, newest first. Pass the account of the session. */
+export async function listBuyerOrders(tenantId: string, buyer: Account) {
+  return withTenant(tenantId, (tx) =>
+    tx
+      .select({
+        id: orders.id,
+        status: orders.status,
+        totalMinor: orders.totalMinor,
+        currency: orders.currency,
+        createdAt: orders.createdAt,
+        eventTitle: sql<string>`min(${orderItems.eventTitle})`,
+        quantity: sql<number>`sum(${orderItems.quantity})`.mapWith(Number),
+        startsAt: sql<Date>`min(${events.startsAt})`.mapWith(events.startsAt),
+      })
+      .from(orders)
+      .innerJoin(orderItems, and(eq(orderItems.tenantId, orders.tenantId), eq(orderItems.orderId, orders.id)))
+      .innerJoin(events, and(eq(events.tenantId, orderItems.tenantId), eq(events.id, orderItems.eventId)))
+      .where(
+        and(
+          eq(orders.tenantId, tenantId),
+          eq(orders.buyerAccountTenantId, buyer.tenantId),
+          eq(orders.buyerAccountUserId, buyer.userId),
+        ),
+      )
+      .groupBy(orders.tenantId, orders.id)
+      .orderBy(desc(orders.createdAt))
+      .limit(BUYER_ORDER_LIMIT),
+  );
+}
 
 /** One order with its items and issued tickets, or undefined. */
 export async function getOrder(tenantId: string, orderId: string) {

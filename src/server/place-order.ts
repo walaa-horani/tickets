@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { withTenant } from "@/db";
+import type { Account } from "@/db/directory";
 import { events, orderItems, orders, seats, tenants, ticketTypes } from "@/db/schema";
 import type { PayableOrder } from "./stripe";
 
@@ -13,6 +14,8 @@ interface OrderRequest {
   /** Seats of a seated ticket type, or a number of general admission places. */
   want: { seatIds: string[] } | { quantity: number };
   email: string;
+  /** From the session. Undefined for a guest. */
+  buyer: Account | undefined;
   checkoutKey: string;
   correlationId: string;
 }
@@ -24,7 +27,7 @@ type Placed = { error: string } | { order: PayableOrder & { status: "PENDING" | 
  * returns the first order. Losing a seat or place to another buyer violates a constraint and throws.
  */
 export async function placeOrder(tenantId: string, request: OrderRequest): Promise<Placed> {
-  const { eventId, ticketTypeId, want, email, checkoutKey, correlationId } = request;
+  const { eventId, ticketTypeId, want, email, buyer, checkoutKey, correlationId } = request;
   const seated = "seatIds" in want;
 
   return withTenant(tenantId, async (tx) => {
@@ -76,6 +79,8 @@ export async function placeOrder(tenantId: string, request: OrderRequest): Promi
       .values({
         tenantId,
         buyerEmail: email,
+        buyerAccountTenantId: buyer?.tenantId,
+        buyerAccountUserId: buyer?.userId,
         totalMinor,
         platformFeeMinor: Math.round((totalMinor * offer.feeBps) / 10_000),
         currency: offer.currency,

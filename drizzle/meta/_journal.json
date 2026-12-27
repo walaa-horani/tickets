@@ -64,6 +64,20 @@
       "when": 1798300599359,
       "tag": "0008_stripe_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798360198375,
+      "tag": "0009_signup",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798360200157,
+      "tag": "0010_signup_guards",
+      "breakpoints": true
     }
   ]
 }

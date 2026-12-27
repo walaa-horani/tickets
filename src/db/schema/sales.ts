@@ -12,6 +12,9 @@ export const orders = pgTable(
     id: id(),
     /** NULL for guest checkout. */
     buyerUserId: uuid("buyer_user_id"),
+    /** The signed-in buyer, whose account lives in another tenant than the order. Both NULL for a guest. */
+    buyerAccountTenantId: uuid("buyer_account_tenant_id"),
+    buyerAccountUserId: uuid("buyer_account_user_id"),
     buyerEmail: text("buyer_email").notNull(),
     status: orderStatus("status").notNull().default("PENDING"),
     failureReason: orderFailureReason("failure_reason"),
@@ -34,6 +37,18 @@ export const orders = pgTable(
   (t) => [
     primaryKey({ name: "orders_pkey", columns: [t.tenantId, t.id] }),
     foreignKey({ name: "orders_buyer_fk", columns: [t.tenantId, t.buyerUserId], foreignColumns: [users.tenantId, users.id] }),
+    foreignKey({
+      name: "orders_buyer_account_fk",
+      columns: [t.buyerAccountTenantId, t.buyerAccountUserId],
+      foreignColumns: [users.tenantId, users.id],
+    }),
+    check("orders_buyer_account_complete", sql`(${t.buyerAccountTenantId} is null) = (${t.buyerAccountUserId} is null)`),
+    // An order ID alone names its owner, like events_id_key. Used by order_owner.
+    uniqueIndex("orders_id_key").on(t.id),
+    // One account's orders at every company. Used by buyer_companies.
+    index("orders_buyer_account_idx")
+      .on(t.buyerAccountTenantId, t.buyerAccountUserId, t.tenantId)
+      .where(sql`${t.buyerAccountUserId} is not null`),
     uniqueIndex("orders_correlation_id_key").on(t.tenantId, t.correlationId),
     uniqueIndex("orders_checkout_key_key").on(t.tenantId, t.checkoutKey),
     uniqueIndex("orders_stripe_checkout_session_id_key").on(t.tenantId, t.stripeCheckoutSessionId),

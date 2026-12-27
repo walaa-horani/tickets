@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/login-form";
 import { LogoutButton } from "@/components/logout-button";
 import { SiteHeader, Skeleton } from "@/components/site-header";
 import { getSession } from "@/server/session";
-import { isOrganizer } from "@/server/tenant";
+import { homeOf } from "@/server/tenant";
 
 export const metadata: Metadata = { title: "Log in" };
 
@@ -20,6 +21,12 @@ export default function LoginPage() {
             <LoginPanel />
           </Suspense>
         </div>
+        <p className="mt-6 text-muted">
+          New here?{" "}
+          <Link href="/signup" className="font-semibold text-ink underline underline-offset-4">
+            Create an account
+          </Link>
+        </p>
       </main>
     </>
   );
@@ -28,7 +35,8 @@ export default function LoginPage() {
 async function LoginPanel() {
   const session = await getSession();
   if (!session) return <LoginForm />;
-  if (isOrganizer(session.role)) redirect("/dashboard");
+  const home = homeOf(session.role);
+  if (home !== "/login") redirect(home);
   return (
     <div className="space-y-6">
       <p>

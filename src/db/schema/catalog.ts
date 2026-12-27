@@ -18,6 +18,8 @@ export const events = pgTable(
   },
   (t) => [
     primaryKey({ name: "events_pkey", columns: [t.tenantId, t.id] }),
+    // An event ID alone names its owner: public links carry no tenant. Used by event_owner.
+    uniqueIndex("events_id_key").on(t.id),
     // Published events by date.
     index("events_status_starts_at_idx").on(t.tenantId, t.status, t.startsAt),
     check("events_time_order", sql`${t.endsAt} > ${t.startsAt}`),

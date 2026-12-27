@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { createClient, type Database } from "./client";
 import { pgError } from "./errors";
 
@@ -8,7 +8,14 @@ export type WithTenant = <T>(tenantId: string, fn: (tx: TenantTx) => Promise<T>)
 const DEADLOCK_DETECTED = "40P01";
 const MAX_ATTEMPTS = 3;
 
-export function createTenantDb(connectionString: string): { withTenant: WithTenant; close: () => Promise<void> } {
+interface TenantDb {
+  withTenant: WithTenant;
+  /** Without a tenant, so tables look empty. Only for the functions in directory.ts. */
+  callFunction: <T extends Record<string, unknown>>(query: SQL) => Promise<T[]>;
+  close: () => Promise<void>;
+}
+
+export function createTenantDb(connectionString: string): TenantDb {
   const { db, close } = createClient(connectionString);
 
   /**
@@ -38,5 +45,9 @@ export function createTenantDb(connectionString: string): { withTenant: WithTena
     }
   };
 
-  return { withTenant, close };
+  const callFunction: TenantDb["callFunction"] = async <T extends Record<string, unknown>>(query: SQL) =>
+    // Drizzle cannot tell that a row of T is a T while T is still open.
+    (await db.execute<T>(query)).rows as unknown[] as T[];
+
+  return { withTenant, callFunction, close };
 }

@@ -19,7 +19,7 @@ Branch `feature/auth`: login and logout with email and password.
 ## Decisions
 - No auth library. Better Auth requires an email to be unique across all tenants, and here the same email can belong to two tenants.
 - The auth migrations were renumbered from 0003 and 0004 after `feature/redis-search` merged first. They keep their original, earlier timestamps in `drizzle/meta/_journal.json`, because Neon had already run them. Do not change those timestamps. A database that ran only `0000` to `0004` skips them: recreate it.
-- `/login` finds the tenant like the public pages do: `storefrontTenantId`, which reads `DEV_TENANT_ID` and throws in production.
+- `/login` finds the tenant from the email, see `signup.md`.
 
 ## Checked
 No automated tests, by decision. Checked once by hand:
@@ -29,7 +29,7 @@ No automated tests, by decision. Checked once by hand:
 ## Pending
 - **Before production:** limit login attempts, per tenant and email and per IP address, with Redis. Nothing slows down password guessing yet.
 - Finding the tenant from the storefront domain. It needs its own database role, because `app_user` cannot look up tenants.
-- Sign-up, password reset, inviting staff, and logging out all devices. A password change must delete the user's sessions.
+- Password reset, inviting staff, and logging out all devices. A password change must delete the user's sessions.
 
 ## Next step
 Stripe Checkout is done, see `async-checkout.md`.

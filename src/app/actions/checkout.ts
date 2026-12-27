@@ -10,6 +10,7 @@ import { log } from "@/server/log";
 import { findEventTenant } from "@/server/marketplace";
 import { placeOrder, saveCheckoutSession } from "@/server/place-order";
 import { lockSeats, releaseSeats } from "@/server/redis/seat-lock";
+import { getSession } from "@/server/session";
 import { createCheckoutSession } from "@/server/stripe";
 
 const MAX_TICKETS = 10;
@@ -44,7 +45,7 @@ export async function startCheckout(raw: CheckoutInput): Promise<CheckoutResult>
   if (!parsed.success) return { error: "Check your email address and tickets." };
   const { eventId, want, checkoutKey } = parsed.data;
   // The organizer who gets paid is looked up here, never sent by the browser.
-  const tenantId = await findEventTenant(eventId);
+  const [tenantId, buyer] = await Promise.all([findEventTenant(eventId), getSession()]);
   if (!tenantId) return { error: "This ticket is no longer on sale." };
   const seatIds = "seatIds" in want ? want.seatIds : [];
   const correlationId: string = randomUUID();
@@ -57,7 +58,7 @@ export async function startCheckout(raw: CheckoutInput): Promise<CheckoutResult>
 
   let placed;
   try {
-    placed = await placeOrder(tenantId, { ...parsed.data, correlationId });
+    placed = await placeOrder(tenantId, { ...parsed.data, buyer, correlationId });
   } catch (error) {
     const cause = pgError(error);
     // The transaction was rejected, so nobody needs these locks. After a lost connection the order may exist.

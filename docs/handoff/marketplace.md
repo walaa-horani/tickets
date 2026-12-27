@@ -1,5 +1,7 @@
 # Handoff: marketplace
 
+**Changed later by `signup.md`:** the list of companies, the login and finding an owner now come from the database, not from `MARKETPLACE_TENANT_IDS`.
+
 Branch `feature/marketplace`, built on `feature/login-link`. Merge `feature/async-checkout`, `feature/search-comparison` and `feature/login-link` first.
 
 ## Done

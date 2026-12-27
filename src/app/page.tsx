@@ -7,7 +7,7 @@ import { SiteHeader, Skeleton } from "@/components/site-header";
 import { formatClock, formatDay, formatMoney, formatMonth, formatWeekdayTime } from "@/lib/format";
 import { getListings, type Listing } from "@/server/marketplace";
 import { getSession } from "@/server/session";
-import { isOrganizer, marketplaceTenantIds } from "@/server/tenant";
+import { getMarketplace, homeOf } from "@/server/tenant";
 
 type SearchParams = PageProps<"/">["searchParams"];
 
@@ -16,7 +16,7 @@ export default function BookingPage({ searchParams }: PageProps<"/">) {
     <>
       <SiteHeader href="/">
         <Suspense fallback={<Skeleton className="h-11 w-24" />}>
-          <AccountLink />
+          <AccountLinks />
         </Suspense>
       </SiteHeader>
       <main className="mx-auto max-w-6xl px-5 py-10 sm:py-14">
@@ -37,25 +37,39 @@ export default function BookingPage({ searchParams }: PageProps<"/">) {
   );
 }
 
-async function AccountLink() {
+const HOME_LABEL = { "/dashboard": "Dashboard", "/tickets": "My tickets", "/login": "Account" };
+
+async function AccountLinks() {
   const session = await getSession();
-  const organizer = session && isOrganizer(session.role);
+  if (session) {
+    const home = homeOf(session.role);
+    return (
+      <Link href={home} className="button-quiet shrink-0">
+        {HOME_LABEL[home]}
+      </Link>
+    );
+  }
   return (
-    <Link href={organizer ? "/dashboard" : "/login"} className="button-quiet shrink-0">
-      {organizer ? "Dashboard" : session ? "Account" : "Log in"}
-    </Link>
+    <div className="flex shrink-0 gap-3">
+      <Link href="/login" className="button-quiet">
+        Log in
+      </Link>
+      <Link href="/signup" className="button">
+        Sign up
+      </Link>
+    </div>
   );
 }
 
 const readQuery = ({ q }: Awaited<SearchParams>) => (typeof q === "string" ? q : "").trim().slice(0, 100);
 
 async function Comparison({ searchParams }: { searchParams: SearchParams }) {
-  const [tenantIds, query] = await Promise.all([marketplaceTenantIds(), searchParams.then(readQuery)]);
+  const [companies, query] = await Promise.all([getMarketplace(), searchParams.then(readQuery)]);
   if (!query) return null;
   // The key shows the placeholder again for each new search.
   return (
     <Suspense key={query} fallback={<Skeleton className="mt-4 h-28" />}>
-      <SearchComparison tenantIds={tenantIds} query={query} />
+      <SearchComparison tenantIds={companies.map((company) => company.tenantId)} query={query} />
     </Suspense>
   );
 }
