@@ -25,6 +25,7 @@ Branch `feature/redis-search`.
 ## Pending
 - Never run against a real Upstash database. Check first: `$phrase` with `prefix` on a single short word (`ja`), which the docs only show with several words. If Upstash rejects it, search still works through PostgreSQL and logs `event search failed`.
 - Two simultaneous edits of one event can leave the older search copy until the next save. Shown details and prices are not affected.
+- Creating an event while Redis is down gives no warning: `createEvent` ignores the result of `eventChanged`. The event is saved but stays out of Redis search until it is saved again or `pnpm search:index <tenantId>` runs.
 
 ## Next step
 Run the set up above, then search for a two-letter prefix.
