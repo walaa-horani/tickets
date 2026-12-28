@@ -25,12 +25,15 @@ const dayFormat = date({ day: "2-digit" });
 const monthFormat = date({ month: "short" });
 const weekdayTimeFormat = date({ weekday: "short", hour: "2-digit", minute: "2-digit" });
 const dateTimeFormat = date({ day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const timestampFormat = date({ day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const clockFormat = date({ hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 export const formatDay = (value: Date) => dayFormat.format(value);
 export const formatMonth = (value: Date) => monthFormat.format(value);
 export const formatWeekdayTime = (value: Date) => `${weekdayTimeFormat.format(value)} UTC`;
 export const formatDateTime = (value: Date) => `${dateTimeFormat.format(value)} UTC`;
+/** With seconds, to tell two scans of one ticket apart. */
+export const formatTimestamp = (value: Date) => `${timestampFormat.format(value)} UTC`;
 export const formatClock = (value: Date) => `${clockFormat.format(value)} UTC`;
 /** For datetime-local inputs. */
 export const toInputDateTime = (value: Date) => value.toISOString().slice(0, 16);

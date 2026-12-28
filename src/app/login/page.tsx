@@ -3,7 +3,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/login-form";
-import { LogoutButton } from "@/components/logout-button";
 import { SiteHeader, Skeleton } from "@/components/site-header";
 import { getSession } from "@/server/session";
 import { homeOf } from "@/server/tenant";
@@ -34,16 +33,6 @@ export default function LoginPage() {
 
 async function LoginPanel() {
   const session = await getSession();
-  if (!session) return <LoginForm />;
-  const home = homeOf(session.role);
-  if (home !== "/login") redirect(home);
-  return (
-    <div className="space-y-6">
-      <p>
-        You are logged in as <strong>{session.name}</strong>. This account cannot open the dashboard: it is for owners,
-        admins and staff.
-      </p>
-      <LogoutButton />
-    </div>
-  );
+  if (session) redirect(homeOf(session.role));
+  return <LoginForm />;
 }

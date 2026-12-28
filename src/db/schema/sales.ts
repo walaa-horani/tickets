@@ -122,16 +122,21 @@ export const tickets = pgTable(
     /** 1 to the item's quantity. */
     unitIndex: integer("unit_index").notNull(),
     status: ticketStatus("status").notNull().default("VALID"),
+    /** Set together at the door, once. A trigger keeps them from changing afterwards. */
+    checkedInAt: timestamptz("checked_in_at"),
+    checkedInBy: uuid("checked_in_by"),
     createdAt: createdAt(),
   },
   (t) => [
     primaryKey({ name: "tickets_pkey", columns: [t.tenantId, t.id] }),
     foreignKey({ name: "tickets_order_item_fk", columns: [t.tenantId, t.orderItemId], foreignColumns: [orderItems.tenantId, orderItems.id] }),
     foreignKey({ name: "tickets_event_fk", columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }),
+    foreignKey({ name: "tickets_checked_in_by_fk", columns: [t.tenantId, t.checkedInBy], foreignColumns: [users.tenantId, users.id] }),
     // A repeated job cannot issue the same ticket twice.
     uniqueIndex("tickets_unit_key").on(t.tenantId, t.orderItemId, t.unitIndex),
     index("tickets_event_id_idx").on(t.tenantId, t.eventId),
     check("tickets_unit_index_positive", sql`${t.unitIndex} > 0`),
+    check("tickets_check_in_complete", sql`(${t.checkedInAt} is null) = (${t.checkedInBy} is null)`),
     tenantIsolation(),
   ],
 );

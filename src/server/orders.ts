@@ -65,6 +65,7 @@ export async function getOrder(tenantId: string, orderId: string) {
         ticketId: tickets.id,
         unitIndex: tickets.unitIndex,
         ticketStatus: tickets.status,
+        checkedInAt: tickets.checkedInAt,
       })
       .from(orderItems)
       .innerJoin(events, and(eq(events.tenantId, orderItems.tenantId), eq(events.id, orderItems.eventId)))

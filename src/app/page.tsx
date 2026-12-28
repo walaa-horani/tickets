@@ -37,7 +37,7 @@ export default function BookingPage({ searchParams }: PageProps<"/">) {
   );
 }
 
-const HOME_LABEL = { "/dashboard": "Dashboard", "/tickets": "My tickets", "/login": "Account" };
+const HOME_LABEL = { "/dashboard": "Dashboard", "/tickets": "My tickets", "/scan": "Scan tickets" };
 
 async function AccountLinks() {
   const session = await getSession();

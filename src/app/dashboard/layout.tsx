@@ -11,7 +11,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <SiteHeader href="/dashboard" tenant={requireOrganizer}>
-        <div className="flex shrink-0 items-center gap-5">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <Link href="/scan" className="font-semibold underline underline-offset-4">
+            Scan tickets
+          </Link>
           <Link href="/dashboard/payments" className="font-semibold underline underline-offset-4">
             Payments
           </Link>

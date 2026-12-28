@@ -78,6 +78,20 @@
       "when": 1798360200157,
       "tag": "0010_signup_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798362007959,
+      "tag": "0011_ticket_scan",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798362008646,
+      "tag": "0012_ticket_scan_guards",
+      "breakpoints": true
     }
   ]
 }

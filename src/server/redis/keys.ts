@@ -18,3 +18,6 @@ export const eventSearchKey = (tenantId: string, eventId: string) =>
 /** Held while a buyer checks out. The value is that attempt's checkoutKey. */
 export const seatLockKey = (tenantId: string, eventId: string, seatId: string) =>
   `lock:t:${id(tenantId)}:event:${id(eventId)}:seat:${id(seatId)}`;
+
+/** Counts one staff member's check-ins in the current minute. */
+export const scanLimitKey = (tenantId: string, userId: string) => `limit:t:${id(tenantId)}:scan:user:${id(userId)}`;

@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { getTenantName } from "@/server/tenant";
 
 interface Props {
-  href: "/" | "/dashboard";
+  href: "/" | "/dashboard" | "/scan";
   /** Whose pages these are. Leave it out on pages shared by all companies. */
   tenant?: () => Promise<string>;
   children?: ReactNode;
@@ -13,7 +13,7 @@ interface Props {
 export function SiteHeader({ href, tenant, children }: Props) {
   return (
     <header className="border-b border-line bg-panel">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
+      <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-x-4 px-5 py-2">
         <Link href={href} className="truncate text-lg font-bold">
           {tenant ? (
             <Suspense fallback={<Skeleton className="h-5 w-40" />}>

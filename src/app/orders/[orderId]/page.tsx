@@ -125,6 +125,9 @@ function Ticket({ ticket, tenantId }: { ticket: Order["tickets"][number]; tenant
           <span className="block font-normal text-muted">
             {ticket.seat ?? `Ticket ${ticket.unitIndex} of ${ticket.quantity}`}
           </span>
+          {valid && ticket.checkedInAt && (
+            <span className="mt-3 block text-wait">Used on {formatDateTime(ticket.checkedInAt)}</span>
+          )}
         </p>
       </div>
       <div className="flex items-center justify-center border-t-2 border-dashed border-line p-6 sm:tear sm:border-t-0">
