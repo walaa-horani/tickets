@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { withTenant } from "@/db";
-import { events, orderItems, orders, tickets } from "@/db/schema";
+import { events, orderItems, orders, seats, tickets } from "@/db/schema";
+import { formatSeat } from "@/lib/format";
 
 /** One order with its items and issued tickets, or undefined. */
 export async function getOrder(tenantId: string, orderId: string) {
@@ -20,25 +21,31 @@ export async function getOrder(tenantId: string, orderId: string) {
       .where(and(eq(orders.tenantId, tenantId), eq(orders.id, orderId)));
     if (!order) return undefined;
 
-    const rows = await tx
+    const found = await tx
       .select({
         itemId: orderItems.id,
         eventTitle: orderItems.eventTitle,
         ticketTypeName: orderItems.ticketTypeName,
         quantity: orderItems.quantity,
         startsAt: events.startsAt,
+        seat: { section: seats.section, rowLabel: seats.rowLabel, seatNumber: seats.seatNumber },
         ticketId: tickets.id,
         unitIndex: tickets.unitIndex,
         ticketStatus: tickets.status,
       })
       .from(orderItems)
       .innerJoin(events, and(eq(events.tenantId, orderItems.tenantId), eq(events.id, orderItems.eventId)))
+      .leftJoin(
+        seats,
+        and(eq(seats.tenantId, orderItems.tenantId), eq(seats.eventId, orderItems.eventId), eq(seats.id, orderItems.seatId)),
+      )
       .leftJoin(tickets, and(eq(tickets.tenantId, orderItems.tenantId), eq(tickets.orderItemId, orderItems.id)))
       .where(and(eq(orderItems.tenantId, tenantId), eq(orderItems.orderId, orderId)))
       .orderBy(asc(orderItems.id), asc(tickets.unitIndex));
 
+    const rows = found.map((row) => ({ ...row, seat: row.seat ? formatSeat(row.seat) : undefined }));
     const items = [...new Map(rows.map((row) => [row.itemId, row])).values()].map(
-      ({ itemId, eventTitle, ticketTypeName, quantity, startsAt }) => ({ itemId, eventTitle, ticketTypeName, quantity, startsAt }),
+      ({ itemId, eventTitle, ticketTypeName, seat, quantity, startsAt }) => ({ itemId, eventTitle, ticketTypeName, seat, quantity, startsAt }),
     );
     const issued = rows.flatMap((row) =>
       row.ticketId && row.unitIndex && row.ticketStatus

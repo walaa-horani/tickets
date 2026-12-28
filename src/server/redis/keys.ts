@@ -14,3 +14,7 @@ export const eventCacheKey = (tenantId: string, eventId: string) => `tenant:${id
 /** Search copy of an event. Must start with the index prefix. */
 export const eventSearchKey = (tenantId: string, eventId: string) =>
   `${EVENT_SEARCH_PREFIX}t:${id(tenantId)}:${id(eventId)}`;
+
+/** Held while a buyer checks out. The value is that attempt's checkoutKey. */
+export const seatLockKey = (tenantId: string, eventId: string, seatId: string) =>
+  `lock:t:${id(tenantId)}:event:${id(eventId)}:seat:${id(seatId)}`;

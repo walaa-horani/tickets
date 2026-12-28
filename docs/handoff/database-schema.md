@@ -29,10 +29,10 @@ Checked once by hand on a throwaway PostgreSQL 18 server: typecheck, lint, no sc
 - Prices must be above zero, so free tickets are not supported yet.
 
 ## Pending
-- Proof of payment: the database does not yet tie `CONFIRMED` to a Stripe event. Add `processed_stripe_events` with the webhook.
+- Proof of payment: `stripe_events` records the events, but no constraint ties `CONFIRMED` to one.
 - Creating tenants, and finding a tenant from its domain: `app_user` can do neither. Design a separate role for it.
 - The database does not check that an order total matches its items, or that an event is `PUBLISHED`. Checkout must.
 - Payments, refunds, check-ins, QR data, CI and automated tests.
 
 ## Next step
-Stripe Checkout on `withTenant`. The UI and auth are done, see `ui.md` and `auth.md`.
+See `async-checkout.md`.

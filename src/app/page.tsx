@@ -77,12 +77,13 @@ function EventCard({ event, placesLeft }: { event: CatalogEvent; placesLeft: Map
             eventId={event.id}
             title={event.title}
             when={`${formatDay(event.startsAt)} ${formatMonth(event.startsAt)}, ${when}`}
-            offers={event.ticketTypes.map(({ id, name, priceMinor, currency }) => ({
+            offers={event.ticketTypes.map(({ id, name, admission, priceMinor, currency }) => ({
               id,
               name,
               priceMinor,
               currency,
-              left: placesLeft.get(id),
+              seated: admission === "SEATED",
+              left: placesLeft.get(id) ?? 0,
             }))}
           />
         </div>

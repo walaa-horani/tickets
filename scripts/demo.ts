@@ -64,6 +64,7 @@ async function seed() {
       );
     }
   }
+  await seedSeats(tenantId);
   const password = randomBytes(9).toString("base64url");
   for (const role of ["OWNER", "ADMIN", "STAFF", "SCANNER", "CUSTOMER"]) {
     const name = role.toLowerCase();
@@ -79,6 +80,33 @@ async function seed() {
   }
   console.log(`DEV_TENANT_ID=${tenantId}`);
   console.log(`Sign in as owner@, admin@, staff@, scanner@ or customer@example.com with password ${password}`);
+}
+
+/** A small theatre: the only way to get seats until organizers can create them. */
+async function seedSeats(tenantId: string) {
+  const event = await db.query<{ id: string }>(
+    `insert into events (tenant_id, title, category, status, starts_at, ends_at)
+     values ($1, 'The Lighthouse Keeper', 'Theatre', 'PUBLISHED', date_trunc('day', now()) + interval '26 days 19 hours', date_trunc('day', now()) + interval '26 days 22 hours')
+     returning id`,
+    [tenantId],
+  );
+  const eventId = event.rows[0]?.id;
+  const sections: [name: string, price: number, rows: number, seatsPerRow: number][] = [
+    ["Stalls", 4200, 5, 12],
+    ["Circle", 2800, 3, 14],
+  ];
+  for (const [section, price, rows, seatsPerRow] of sections) {
+    const type = await db.query<{ id: string }>(
+      `insert into ticket_types (tenant_id, event_id, name, admission, price_minor, currency)
+       values ($1, $2, $3, 'SEATED', $4, 'EUR') returning id`,
+      [tenantId, eventId, section, price],
+    );
+    await db.query(
+      `insert into seats (tenant_id, event_id, ticket_type_id, section, row_label, seat_number)
+       select $1, $2, $3, $4, chr(64 + r), n::text from generate_series(1, $5::int) r, generate_series(1, $6::int) n`,
+      [tenantId, eventId, type.rows[0]?.id, section, rows, seatsPerRow],
+    );
+  }
 }
 
 async function settle(id: string, result: "confirm" | "fail") {

@@ -35,6 +35,13 @@ export const requireOrganizer = cache(async (): Promise<string> => {
   return session.tenantId;
 });
 
+/** Only owners and admins decide where the money goes. Undefined for other signed-in organizers. */
+export const getPaymentsManager = cache(async () => {
+  await requireOrganizer();
+  const session = await getSession();
+  return session && ["OWNER", "ADMIN"].includes(session.role) ? session : undefined;
+});
+
 export const getTenantName = cache(async (tenantId: string) => {
   const [tenant] = await withTenant(tenantId, (tx) =>
     tx.select({ name: tenants.name }).from(tenants).where(eq(tenants.tenantId, tenantId)),

@@ -71,6 +71,7 @@ async function OrderDetails({ params }: { params: Props["params"] }) {
             </dt>
             <dd className="text-right">
               {item.quantity} × {item.ticketTypeName}
+              {item.seat && <span className="block text-muted">{item.seat}</span>}
             </dd>
           </div>
         ))}
@@ -121,7 +122,7 @@ function Ticket({ ticket, tenantId }: { ticket: Order["tickets"][number]; tenant
         <p className="font-semibold">
           {ticket.ticketTypeName}
           <span className="block font-normal text-muted">
-            Ticket {ticket.unitIndex} of {ticket.quantity}
+            {ticket.seat ?? `Ticket ${ticket.unitIndex} of ${ticket.quantity}`}
           </span>
         </p>
       </div>
@@ -133,7 +134,7 @@ function Ticket({ ticket, tenantId }: { ticket: Order["tickets"][number]; tenant
             size={200}
             level="M"
             marginSize={4}
-            title={`QR code for ticket ${ticket.unitIndex}`}
+            title={`QR code for ${ticket.seat ?? `ticket ${ticket.unitIndex}`}`}
             className="rounded-lg"
           />
         ) : (

@@ -12,6 +12,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     <>
       <SiteHeader href="/dashboard" tenant={requireOrganizer}>
         <div className="flex shrink-0 items-center gap-5">
+          <Link href="/dashboard/payments" className="font-semibold underline underline-offset-4">
+            Payments
+          </Link>
           <Link href="/" className="font-semibold underline underline-offset-4">
             Booking page
           </Link>

@@ -50,6 +50,20 @@
       "when": 1798297876777,
       "tag": "0006_auth_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798300598732,
+      "tag": "0007_stripe",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798300599359,
+      "tag": "0008_stripe_guards",
+      "breakpoints": true
     }
   ]
 }

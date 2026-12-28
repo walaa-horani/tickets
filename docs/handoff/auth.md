@@ -32,4 +32,4 @@ No automated tests, by decision. Checked once by hand:
 - Sign-up, password reset, inviting staff, and logging out all devices. A password change must delete the user's sessions.
 
 ## Next step
-Stripe Checkout.
+Stripe Checkout is done, see `async-checkout.md`.

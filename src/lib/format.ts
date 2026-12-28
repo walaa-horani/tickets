@@ -34,3 +34,6 @@ export const formatDateTime = (value: Date) => `${dateTimeFormat.format(value)} 
 export const formatClock = (value: Date) => `${clockFormat.format(value)} UTC`;
 /** For datetime-local inputs. */
 export const toInputDateTime = (value: Date) => value.toISOString().slice(0, 16);
+
+export const formatSeat = (seat: { section: string; rowLabel: string; seatNumber: string }) =>
+  `${seat.section}, row ${seat.rowLabel}, seat ${seat.seatNumber}`;
